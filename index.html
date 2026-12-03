@@ -342,6 +342,16 @@ input[type=checkbox]{accent-color:var(--pen)}
 :root[data-theme=dark]{--rule:#24272e;--margin:rgba(255,120,150,.25)}
 body{background-color:var(--paper);background-image:repeating-linear-gradient(180deg,transparent 0 31px,var(--rule) 31px 32px);background-attachment:local}
 @media(min-width:700px){body{background-image:linear-gradient(90deg,transparent calc(max(5vw,16px) - 14px),var(--margin) calc(max(5vw,16px) - 14px) calc(max(5vw,16px) - 12px),transparent calc(max(5vw,16px) - 12px)),repeating-linear-gradient(180deg,transparent 0 31px,var(--rule) 31px 32px)}}
+/* school line */
+.school{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:8px;font-size:15px;color:var(--mute)}
+.school b{color:var(--ink);font-weight:700}
+.school a,.school button{font:inherit;font-size:14px;color:var(--pen);background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.school .sep{color:var(--line)}
+.school-ed{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr) minmax(0,1.4fr) auto;gap:10px;align-items:end;margin-top:14px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:4px}
+.school-ed[hidden]{display:none}
+.school-ed .f input,.school-ed .f select{min-height:40px}
+.school-acts{display:flex;gap:6px}
+@media(max-width:700px){.school-ed{grid-template-columns:minmax(0,1fr) 6em}.school-ed .f:nth-child(3),.school-acts{grid-column:1 / -1}}
 </style>
 </head>
 <body>
@@ -351,9 +361,16 @@ body{background-color:var(--paper);background-image:repeating-linear-gradient(18
       <div>
         <p class="today" id="today"></p>
         <h1>수행·시험 플래너</h1>
+        <div class="school" id="school"></div>
       </div>
       <div class="top-acts"><button class="btn sm" id="impBtn">공지 붙여넣기</button><button class="btn sm pri" id="addBtn">+ 일정 추가</button></div>
     </div>
+    <form class="school-ed" id="schoolEd" hidden>
+      <label class="f">학교 이름<input id="pSchool" placeholder="예: 한빛고등학교" maxlength="30"></label>
+      <label class="f">학년<select id="pGrade"><option value="">선택</option><option>1</option><option>2</option><option>3</option></select></label>
+      <label class="f">학교 홈페이지 (선택)<input id="pHome" type="url" inputmode="url" placeholder="https://"></label>
+      <div class="school-acts"><button type="button" class="btn sm" id="pCancel">취소</button><button class="btn sm pri">저장</button></div>
+    </form>
     <div class="sumwrap"><div class="figs" id="figs"></div></div>
     <div class="notice" id="sampleNote" hidden>
       <span>지금 보이는 일정은 예시예요. 학교에서 공지가 나오면 하나씩 추가해 보세요.</span>
@@ -464,6 +481,7 @@ body{background-color:var(--paper);background-image:repeating-linear-gradient(18
   <form class="ed" id="impF">
     <h2 id="impT">공지·평가계획 가져오기</h2>
     <p style="margin:0">학교에서 받은 글을 그대로 복사해서 붙여 넣으면, AI가 수행평가·시험·학교 일정으로 나눠서 정리해 줘요. 넣기 전에 하나씩 확인할 수 있어요.</p>
+    <p class="store" id="impSchool" style="margin:0"></p>
     <ul class="links">
       <li><b>수행평가 기준:</b> <a href="https://www.schoolinfo.go.kr" target="_blank" rel="noopener">학교알리미</a>(schoolinfo.go.kr)에서 우리 학교의 ‘교과별 평가계획’ 공시 파일을 열고 내용을 복사</li>
       <li><b>시험 기간·방학·행사:</b> 학교 홈페이지 학사일정이나 <a href="https://open.neis.go.kr" target="_blank" rel="noopener">나이스 교육정보 개방 포털</a>(open.neis.go.kr) 학사일정을 복사</li>
@@ -512,8 +530,9 @@ const sampleSubs=()=>[
   {n:'사회',h:'인강',d:'중3 사회 개념강의',done:6,total:30},{n:'역사',h:'인강',d:'역사② 내신대비',done:3,total:25}];
 let S={items:[],sample:false},filt='week',subjSel='',editing=null,etype='task',undoBuf=null;
 try{const raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
-if(!S.items||!S.items.length&&!S.cleared)S={items:sample(),sample:true,subjects:S.subjects};
+if(!S.items||!S.items.length&&!S.cleared)S={items:sample(),sample:true,subjects:S.subjects,profile:S.profile};
 if(!Array.isArray(S.subjects))S.subjects=sampleSubs();
+if(!S.profile||typeof S.profile!=='object')S.profile={school:'',grade:'',home:''};
 
 /* storage: private per-person db, localStorage as fallback */
 let ref=null,saveT=null,writing=false,again=false,lastAt=0,dirty=false;
@@ -531,7 +550,7 @@ async function flush(){
   if(writing){again=true;return}
   writing=true;dirty=false;
   const at=Date.now();
-  try{await ref.set({items:S.items,subjects:S.subjects,plan:S.plan||null,sample:!!S.sample,cleared:!!S.cleared,at,dev:DEV});lastAt=at;store.textContent='내 계정에 저장됨 · 패드·휴대폰에서도 같이 보여요.'}
+  try{await ref.set({items:S.items,subjects:S.subjects,profile:S.profile,plan:S.plan||null,sample:!!S.sample,cleared:!!S.cleared,at,dev:DEV});lastAt=at;store.textContent='내 계정에 저장됨 · 패드·휴대폰에서도 같이 보여요.'}
   catch(e){dirty=true;store.textContent='계정 저장에 실패해서 이 기기에만 저장했어요. 인터넷 연결을 확인해 주세요.'}
   writing=false;if(again){again=false;flush()}
 }
@@ -542,7 +561,7 @@ function adopt(v){
   if(v.dev===DEV||dirty||writing||saveT)return false;
   if((v.at||0)<=lastAt&&lastAt)return false;
   lastAt=v.at||Date.now();
-  S={items:v.items,subjects:Array.isArray(v.subjects)?v.subjects:S.subjects,plan:v.plan||null,sample:!!v.sample,cleared:!!v.cleared};
+  S={items:v.items,subjects:Array.isArray(v.subjects)?v.subjects:S.subjects,profile:v.profile&&typeof v.profile==='object'?v.profile:S.profile,plan:v.plan||null,sample:!!v.sample,cleared:!!v.cleared};
   cache();render();return true;
 }
 async function refresh(){if(!ref)return;try{adopt(dataOf(await ref.get()))}catch(e){}}
@@ -798,7 +817,8 @@ $('#impRead').onclick=async()=>{
   if(!txt){$('#impMsg').textContent='먼저 공지 내용을 붙여 넣어 주세요.';return}
   if(!sampler){$('#impMsg').textContent='AI 읽기는 claude.ai에서 열었을 때만 돼요.';return}
   const btn=$('#impRead');btn.disabled=true;$('#impMsg').textContent='AI가 읽는 중… (10~20초)';$('#pv').innerHTML='';
-  const prompt='아래는 한국 중·고등학교의 수행평가 공지, 교과별 평가계획, 또는 학사일정이야. 학생 플래너에 넣을 일정만 뽑아서 JSON 배열 하나로만 답해. 다른 글은 쓰지 마.\n'+
+  const who=S.profile.grade?'이 학생은 '+(S.profile.school?S.profile.school+' ':'')+S.profile.grade+'학년이야. 글에 여러 학년 일정이 섞여 있으면 '+S.profile.grade+'학년 것과 전 학년 공통 일정만 넣어.\n':'';
+  const prompt='아래는 한국 중·고등학교의 수행평가 공지, 교과별 평가계획, 또는 학사일정이야. 학생 플래너에 넣을 일정만 뽑아서 JSON 배열 하나로만 답해. 다른 글은 쓰지 마.\n'+who+
   '각 원소: {"type":"task"(수행평가)|"exam"(지필고사·중간·기말·모의고사)|"event"(방학·행사·체험학습 등 학교 일정),"subject":"과목(학교 일정이면 \\"학교\\")","title":"짧은 제목","start":"YYYY-MM-DD 또는 빈 문자열","due":"YYYY-MM-DD(마감일 또는 끝나는 날)","weight":반영비율 숫자 또는 "","crit":[{"t":"평가 요소/기준 또는 시험 범위","p":배점 숫자 또는 ""}],"memo":"준비물 등 짧게","confirm":날짜가 정확하지 않으면 true}\n'+
   '규칙: 글에 없는 내용은 지어내지 마. 연도가 없으면 오늘('+ymd(T0)+') 이후로 가장 가까운 날짜로 해. "4월 중", "3~4주차"처럼 대략적인 날짜면 그 기간의 첫날을 start, 마지막 날을 due로 하고 confirm을 true로 해. 날짜를 전혀 알 수 없는 항목은 빼. 하루짜리 일정은 start를 빈 문자열로. 평가 기준표가 있으면 항목을 빠짐없이 crit에 넣어. 학사일정에서는 시험, 방학, 큰 행사만 넣고 매주 반복되는 일정은 빼.\n\n---\n'+txt.slice(0,20000);
   try{
@@ -827,7 +847,29 @@ $('#impF').onsubmit=e=>{
   S.items.push(...pick);closeImp();$('#impText').value='';touch();toast(pick.length+'개 일정을 넣었어요.',true);
 };
 
-function render(){renderTop();renderTL();renderChecks();renderSubs();renderList();renderPlan()}
+/* 학교·학년 + 학교알리미 */
+const SCHOOLINFO='https://www.schoolinfo.go.kr';
+const safeUrl=u=>/^https:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+function renderSchool(){
+  const p=S.profile,nm=p.school,gr=p.grade,home=safeUrl(p.home);
+  $('#school').innerHTML=(nm||gr?'<b>'+esc(nm||'학교 미입력')+'</b>'+(gr?'<span>'+esc(gr)+'학년</span>':'')+'<span class="sep">|</span>':'<span>학교와 학년을 적어 두면 공지 정리가 더 정확해져요.</span>')+
+    '<a href="'+SCHOOLINFO+'" target="_blank" rel="noopener" id="siLink">학교알리미</a>'+
+    (home?'<a href="'+esc(home)+'" target="_blank" rel="noopener">학교 홈페이지</a>':'')+
+    '<button type="button" id="pEdit">'+(nm||gr?'수정':'학교·학년 입력')+'</button>';
+  $('#impSchool').textContent=nm||gr?'내 학교: '+(nm||'')+(gr?' '+gr+'학년':'')+' · 다른 학년 일정은 AI가 빼고 정리해요.':'';
+}
+$('#school').addEventListener('click',async e=>{
+  if(e.target.id==='pEdit'){const p=S.profile;$('#pSchool').value=p.school||'';$('#pGrade').value=p.grade||'';$('#pHome').value=p.home||'';$('#schoolEd').hidden=false;$('#pSchool').focus();return}
+  if(e.target.id==='siLink'&&S.profile.school){try{await navigator.clipboard.writeText(S.profile.school);toast('학교 이름을 복사했어요. 학교알리미 검색창에 붙여 넣으세요.',false)}catch(err){}}
+});
+$('#pCancel').onclick=()=>{$('#schoolEd').hidden=true};
+$('#schoolEd').onsubmit=e=>{e.preventDefault();
+  const home=$('#pHome').value.trim();
+  if(home&&!safeUrl(home)){toast('홈페이지 주소는 https:// 로 시작해야 해요.',false);return}
+  S.profile={school:$('#pSchool').value.trim().slice(0,30),grade:$('#pGrade').value,home};
+  $('#schoolEd').hidden=true;touch();toast('학교 정보를 저장했어요.',false)};
+
+function render(){renderSchool();renderTop();renderTL();renderChecks();renderSubs();renderList();renderPlan()}
 
 /* editor */
 const ov=$('#ov');
@@ -862,7 +904,7 @@ let toastT;
 function toast(msg,canUndo){$('#toastT').textContent=msg;$('#undo').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
 $('#delBtn').onclick=()=>{if(!editing)return;const k=S.items.findIndex(i=>i.id===editing);undoBuf={items:JSON.parse(JSON.stringify(S.items))};if(k>=0)S.items.splice(k,1);closeEd();touch();toast('일정을 지웠어요.',true)};
 $('#undo').onclick=()=>{if(undoBuf){if(undoBuf.items)S.items=undoBuf.items;if(undoBuf.subjects)S.subjects=undoBuf.subjects;undoBuf=null;touch()}$('#toast').classList.remove('on')};
-$('#clearSample').onclick=()=>{S={items:[],subjects:S.subjects,plan:null,sample:false,cleared:true};persist();render();toast('예시를 지웠어요.',false)};
+$('#clearSample').onclick=()=>{S={items:[],subjects:S.subjects,profile:S.profile,plan:null,sample:false,cleared:true};persist();render();toast('예시를 지웠어요.',false)};
 $('#addBtn').onclick=()=>openEd(null);
 
 /* list interactions */
