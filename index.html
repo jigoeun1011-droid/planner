@@ -159,9 +159,13 @@ h2 small{font-family:"Gowun Dodum",sans-serif;font-size:15px;color:var(--mute);m
 .confirm{border-color:var(--pink)!important;color:var(--pink)}
 .ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .ask input{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
-.sub-row{display:grid;grid-template-columns:3.6em 4.8em minmax(0,1fr);gap:6px;align-items:center;font-size:14px;padding:6px 0;border-top:1px dashed var(--line)}
+.sub-row{display:grid;grid-template-columns:4.6em 4.8em minmax(0,1fr) 34px;gap:6px;align-items:center;font-size:14px;padding:6px 0;border-top:1px dashed var(--line)}
 .sub-row select,.sub-row input{min-height:36px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);padding:0 6px;font-size:16px;width:100%}
-.sub-row b{font-weight:700}
+.sub-row .sn{font-weight:700;background:transparent;border-color:transparent;padding:0 4px}
+.sub-row .sn:hover,.sub-row .sn:focus{border-color:var(--line);background:var(--card)}
+.sdel{min-height:34px;min-width:34px;border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;border-radius:999px}
+.sdel:hover{background:var(--pinkS);color:var(--pink)}
+.sdel.confirm{background:var(--pinkS);color:var(--pink);font-size:12px;font-weight:700}
 .lec{grid-column:2 / -1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--mute)}
 .lec input{width:4em}
 .lec .m{flex:1 1 60px;height:8px;border-radius:8px;background:var(--done);overflow:hidden;min-width:60px}
@@ -646,13 +650,18 @@ function renderList(){
 const nextExam=()=>S.items.filter(i=>i.type==='exam'&&!i.done&&diff(i.due)>=0).sort((a,b)=>a.start<b.start?-1:1)[0];
 function renderSubs(){
   $('#subs').innerHTML=S.subjects.map((s,k)=>{
-    let h='<div class="sub-row" data-k="'+k+'"><b>'+esc(s.n)+'</b><select data-fld="h" aria-label="'+esc(s.n)+' 공부 방법">'+['학원','인강','혼자'].map(o=>'<option'+(o===s.h?' selected':'')+'>'+o+'</option>').join('')+'</select>'+
-      '<input data-fld="d" value="'+esc(s.d)+'" placeholder="'+(s.h==='학원'?'가는 요일':s.h==='인강'?'강의 이름':'교재')+'" aria-label="'+esc(s.n)+' 메모">';
+    let h='<div class="sub-row" data-k="'+k+'"><input class="sn" data-fld="n" value="'+esc(s.n)+'" aria-label="과목 이름"><select data-fld="h" aria-label="'+esc(s.n)+' 공부 방법">'+['학원','인강','혼자'].map(o=>'<option'+(o===s.h?' selected':'')+'>'+o+'</option>').join('')+'</select>'+
+      '<input data-fld="d" value="'+esc(s.d)+'" placeholder="'+(s.h==='학원'?'가는 요일':s.h==='인강'?'강의 이름':'교재')+'" aria-label="'+esc(s.n)+' 메모"><button class="sdel" data-del aria-label="'+esc(s.n)+' 과목 삭제">×</button>';
     if(s.h==='인강'){const t=+s.total||0,d=+s.done||0;h+='<div class="lec">진도 <input type="number" min="0" data-fld="done" value="'+d+'" aria-label="들은 강의 수"> / <input type="number" min="0" data-fld="total" value="'+t+'" aria-label="전체 강의 수">강<span class="m"><i style="width:'+(t?Math.min(100,d/t*100):0)+'%"></i></span><button class="pl" data-plus aria-label="한 강 들었어요">+1</button></div>'}
     return h+'</div>'}).join('');
 }
-$('#subs').addEventListener('change',e=>{const r=e.target.closest('[data-k]'),f=e.target.dataset.fld;if(!r||!f)return;const s=S.subjects[+r.dataset.k];s[f]=f==='done'||f==='total'?+e.target.value||0:e.target.value;if(f==='h'&&s.h==='인강'&&s.total==null){s.done=0;s.total=20}touch()});
-$('#subs').addEventListener('click',e=>{if(!e.target.closest('[data-plus]'))return;const s=S.subjects[+e.target.closest('[data-k]').dataset.k];s.done=Math.min((+s.done||0)+1,+s.total||999);touch()});
+$('#subs').addEventListener('change',e=>{const r=e.target.closest('[data-k]'),f=e.target.dataset.fld;if(!r||!f)return;const s=S.subjects[+r.dataset.k];
+  if(f==='n'){const v=e.target.value.trim().slice(0,20),old=s.n;if(!v||S.subjects.some(x=>x!==s&&x.n===v)){e.target.value=old;toast(v?'이미 있는 과목 이름이에요.':'과목 이름을 비울 수는 없어요.',false);return}s.n=v;S.items.forEach(i=>{if(i.subject===old)i.subject=v});touch();return}s[f]=f==='done'||f==='total'?+e.target.value||0:e.target.value;if(f==='h'&&s.h==='인강'&&s.total==null){s.done=0;s.total=20}touch()});
+$('#subs').addEventListener('click',e=>{const del=e.target.closest('[data-del]');
+  if(del){const k=+del.closest('[data-k]').dataset.k,nm=S.subjects[k].n;
+    if(del.dataset.armed){undoBuf={subjects:JSON.parse(JSON.stringify(S.subjects))};S.subjects.splice(k,1);touch();toast(nm+' 과목을 지웠어요.',true);return}
+    del.dataset.armed='1';del.textContent='삭제?';del.classList.add('confirm');setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent='×';del.classList.remove('confirm')}},3000);return}
+  if(!e.target.closest('[data-plus]'))return;const s=S.subjects[+e.target.closest('[data-k]').dataset.k];s.done=Math.min((+s.done||0)+1,+s.total||999);touch()});
 $('#addSub').onclick=()=>{if(!document.querySelector('#subForm'))openSubEd()};
 function openSubEd(){const r=document.createElement('form');r.id='subForm';r.className='ask';r.style.marginTop='10px';r.innerHTML='<input placeholder="과목 이름 (예: 기술가정)" aria-label="새 과목 이름"><button class="btn pri">추가</button>';$('#addSub').before(r);const i=r.querySelector('input');i.focus();r.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(v&&!S.subjects.some(s=>s.n===v))S.subjects.push({n:v,h:'인강',d:'',done:0,total:20});r.remove();touch()}}
 
@@ -852,7 +861,7 @@ $('#ed').onsubmit=e=>{
 let toastT;
 function toast(msg,canUndo){$('#toastT').textContent=msg;$('#undo').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
 $('#delBtn').onclick=()=>{if(!editing)return;const k=S.items.findIndex(i=>i.id===editing);undoBuf={items:JSON.parse(JSON.stringify(S.items))};if(k>=0)S.items.splice(k,1);closeEd();touch();toast('일정을 지웠어요.',true)};
-$('#undo').onclick=()=>{if(undoBuf){S.items=undoBuf.items;undoBuf=null;touch()}$('#toast').classList.remove('on')};
+$('#undo').onclick=()=>{if(undoBuf){if(undoBuf.items)S.items=undoBuf.items;if(undoBuf.subjects)S.subjects=undoBuf.subjects;undoBuf=null;touch()}$('#toast').classList.remove('on')};
 $('#clearSample').onclick=()=>{S={items:[],subjects:S.subjects,plan:null,sample:false,cleared:true};persist();render();toast('예시를 지웠어요.',false)};
 $('#addBtn').onclick=()=>openEd(null);
 
